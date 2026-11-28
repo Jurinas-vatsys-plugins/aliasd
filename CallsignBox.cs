@@ -89,10 +89,34 @@ namespace AliasPlugin
             {
                 if (cs != null)
                     b.Box.Text = cs; // a selected aircraft overrides manual input
-                else if (string.Equals(b.Box.Text, lastSelected, StringComparison.OrdinalIgnoreCase))
-                    b.Box.Text = ""; // deselected: clear a callsign that came from the selection (keep manual input)
+                else
+                    b.Box.Text = ""; // nothing selected on the radar: leave the box empty
             }
             lastSelected = cs;
+        }
+
+        /// <summary>
+        /// Esc: empties every callsign box and deselects the aircraft on the radar.
+        /// Returns false if there was nothing to clear.
+        /// </summary>
+        public bool ClearAndDeselect()
+        {
+            bool changed = false;
+            try
+            {
+                if (MMI.SelectedTrack != null) { MMI.SelectedTrack = null; changed = true; }
+            }
+            catch (Exception ex) { Log("Deselect track failed: " + ex.Message); }
+            try
+            {
+                if (MMI.SelectedGroundTrack != null) { MMI.SelectedGroundTrack = null; changed = true; }
+            }
+            catch (Exception ex) { Log("Deselect ground track failed: " + ex.Message); }
+
+            foreach (var b in bindings.Values)
+                if (b.Box.TextLength > 0) { b.Box.Text = ""; changed = true; }
+            lastSelected = null;
+            return changed;
         }
 
         // ------------------------------------------------------------ finding message boxes
