@@ -14,6 +14,7 @@ A [vatSys](https://virtualairtrafficsystem.com/) plugin that brings CRC / VRC st
   - follows the aircraft selected in vatSys;
   - with nothing selected, type a callsign in the message box and press **Tab** to move it into the box (a later selection overrides it);
   - every message you send is prefixed with it (`{cs}, {msg}` by default).
+  - **Esc** (in the message box or callsign box) clears the callsign box and deselects the aircraft on the radar; with no aircraft selected the box stays empty.
 - Ships with the **ZLA** alias file as `Alias.txt`, and a documented `Alias.example.txt`.
 
 ## Installation

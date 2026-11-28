@@ -22,6 +22,7 @@ namespace AliasPlugin
         private const int WM_KEYDOWN = 0x0100;
         private const int VK_TAB = 0x09;
         private const int VK_RETURN = 0x0D;
+        private const int VK_ESCAPE = 0x1B;
         private const int VK_LEFT = 0x25;
         private const int VK_RIGHT = 0x27;
 
@@ -107,7 +108,7 @@ namespace AliasPlugin
             if (m.Msg != WM_KEYDOWN)
                 return false;
             int key = (int)m.WParam;
-            if (key != VK_RETURN && key != VK_TAB && key != VK_LEFT && key != VK_RIGHT)
+            if (key != VK_RETURN && key != VK_TAB && key != VK_LEFT && key != VK_RIGHT && key != VK_ESCAPE)
                 return false;
 
             var mods = Control.ModifierKeys;
@@ -123,6 +124,18 @@ namespace AliasPlugin
                     if (key == VK_RETURN)
                         Log($"Enter ignored: focused control {ctl?.GetType().FullName ?? "(not a WinForms control)"} is not an editable text box");
                     return false;
+                }
+
+                // ---------- Esc: clear the callsign box and deselect the aircraft on the radar ----------
+                if (key == VK_ESCAPE)
+                {
+                    if (callsigns == null || shift || !(callsigns.IsCallsignBox(tb) || callsigns.IsManaged(tb)))
+                        return false;
+                    session = null;
+                    bool acted = callsigns.ClearAndDeselect();
+                    Log($"Esc: callsign box cleared, aircraft deselected (changed={acted})");
+                    if (callsigns.IsCallsignBox(tb)) FocusSiblingMessageBox(tb);
+                    return acted; // nothing to clear -> let vatSys handle Esc as usual
                 }
 
                 // The callsign box itself: Enter / Tab jump back to the message box next to it.
