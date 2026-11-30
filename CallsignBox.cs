@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
-using System.Reflection;
 using System.Windows.Forms;
 using vatsys;
 
@@ -139,17 +138,13 @@ namespace AliasPlugin
                 }
                 foreach (Form f in forms)
                 {
-                    if (f.IsDisposed) continue;
+                    if (f.IsDisposed || !c.CallsignBoxWindows.Contains(f.GetType().Name)) continue;
                     foreach (var tb in FindMessageBoxes(f).ToArray())
-                    {
-                        if (bindings.ContainsKey(tb)) continue;
-                        // Match on the vatSys window that owns the box, not the top-level window:
-                        // window-manager plugins may host vatSys windows inside their own forms.
-                        var owner = OwningWindow(tb, c.CallsignBoxWindows);
-                        if (owner == null) continue;
-                        Attach(tb);
-                        Log($"Callsign box attached to {owner.GetType().Name}.{tb.Name} (window \"{owner.Text}\")");
-                    }
+                        if (!bindings.ContainsKey(tb))
+                        {
+                            Attach(tb);
+                            Log($"Callsign box attached to {f.GetType().Name}.{tb.Name}");
+                        }
                 }
                 // Fallback in case the selection event did not fire.
                 ApplySelection();
@@ -179,47 +174,7 @@ namespace AliasPlugin
                 if (Control.FromHandle(h) is Form f && !list.Contains(f)) list.Add(f);
                 return true;
             }, IntPtr.Zero);
-            foreach (var f in VatSysWindows())
-                if (!list.Contains(f)) list.Add(f);
             return list;
-        }
-
-        /// <summary>
-        /// The windows vatSys itself keeps track of (VSCSWindow, ATC / system message windows, private chat windows),
-        /// so chat windows are found even when they are not ordinary top-level windows.
-        /// </summary>
-        private static IEnumerable<Form> VatSysWindows()
-        {
-            var result = new List<Form>();
-            try
-            {
-                foreach (var fi in typeof(MMI).GetFields(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic))
-                {
-                    var ft = fi.FieldType;
-                    bool isForm = typeof(Form).IsAssignableFrom(ft);
-                    bool isFormList = ft.IsGenericType && ft.GetGenericArguments().Length == 1
-                                      && typeof(Form).IsAssignableFrom(ft.GetGenericArguments()[0])
-                                      && typeof(System.Collections.IEnumerable).IsAssignableFrom(ft);
-                    if (!isForm && !isFormList) continue;
-                    object v;
-                    try { v = fi.GetValue(null); } catch { continue; }
-                    if (v is Form f) result.Add(f);
-                    else if (v is System.Collections.IEnumerable e)
-                        foreach (var o in e.Cast<object>().ToArray())
-                            if (o is Form lf) result.Add(lf);
-                }
-            }
-            catch { }
-            return result;
-        }
-
-        /// <summary>The nearest enclosing window whose type is one of <paramref name="types"/>, or null.</summary>
-        private static Control OwningWindow(Control c, HashSet<string> types)
-        {
-            for (var p = c.Parent; p != null; p = p.Parent)
-                if (p is Form && types.Contains(p.GetType().Name))
-                    return p;
-            return null;
         }
 
         private static IEnumerable<TextBoxBase> FindMessageBoxes(Control root)
@@ -256,9 +211,7 @@ namespace AliasPlugin
 
             msg.LocationChanged += (s, e) => b.Relayout();
             msg.SizeChanged += (s, e) => b.Relayout();
-            // Follow the message box being shown / hidden, but not its window being hidden
-            // (the box then hides with the window anyway and must come back with it).
-            msg.VisibleChanged += (s, e) => { if (msg.Parent == null || msg.Parent.Visible) box.Visible = msg.Visible; };
+            msg.VisibleChanged += (s, e) => box.Visible = msg.Visible;
             msg.ParentChanged += (s, e) => { if (msg.Parent != null && box.Parent != msg.Parent) { msg.Parent.Controls.Add(box); b.Relayout(); } };
             msg.Disposed += (s, e) =>
             {
@@ -266,78 +219,7 @@ namespace AliasPlugin
                 callsignBoxes.Remove(box);
                 try { box.Dispose(); } catch { }
             };
-            box.Visible = msg.Parent.Visible ? msg.Visible : true;
-
-            HookSend(msg);
-        }
-
-        // ------------------------------------------------------------ callsign prefix
-
-        /// <summary>
-        /// Makes sure the callsign prefix is in the text before vatSys sends it: vatSys sends
-        /// messageBox.Text from TextField.OnReturn (Enter) and from the Send button's Click,
-        /// so our handler is put in front of vatSys' OnReturn handler and on the Send button's MouseDown.
-        /// </summary>
-        private void HookSend(TextBoxBase msg)
-        {
-            try
-            {
-                var fi = msg.GetType().GetField("OnReturn", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
-                if (fi != null && fi.FieldType == typeof(EventHandler))
-                {
-                    var existing = (EventHandler)fi.GetValue(msg);
-                    fi.SetValue(msg, (EventHandler)Delegate.Combine((EventHandler)((s, e) => ApplyPrefix(msg)), existing));
-                }
-                else Log($"Callsign box: no OnReturn event on {msg.GetType().Name}, prefix only via Enter key");
-            }
-            catch (Exception ex) { Log("Callsign box: hooking OnReturn failed: " + ex.Message); }
-
-            try
-            {
-                foreach (var btn in FindSendButtons(msg))
-                {
-                    btn.MouseDown += (s, e) => { if (e.Button == MouseButtons.Left) ApplyPrefix(msg); };
-                    Log($"Callsign box: prefix also on {btn.Name}");
-                }
-            }
-            catch (Exception ex) { Log("Callsign box: hooking Send button failed: " + ex.Message); }
-        }
-
-        /// <summary>The "Send" button(s) next to a message box (ChatWindow.SendButton, VSCS textSendButton).</summary>
-        private static IEnumerable<Control> FindSendButtons(Control msg)
-        {
-            var found = new List<Control>();
-            for (var p = msg.Parent; p != null && found.Count == 0; p = p.Parent)
-            {
-                foreach (Control c in p.Controls)
-                    if (c != msg && c.Name != null && c.Name.IndexOf("send", StringComparison.OrdinalIgnoreCase) >= 0 && !(c is TextBoxBase))
-                        found.Add(c);
-                if (p is Form) break;
-            }
-            return found;
-        }
-
-        /// <summary>Prefixes the callsign from the callsign box to the message (no-op if empty or already there).</summary>
-        public void ApplyPrefix(TextBoxBase msg)
-        {
-            try
-            {
-                var c = cfg();
-                string cs = GetCallsign(msg);
-                if (c == null || cs == null) return;
-                string body = msg.Text.Trim();
-                if (body.Length == 0 || StartsWithCallsign(body, cs)) return;
-                msg.Text = c.CallsignFormat.Replace("{cs}", cs).Replace("{msg}", body);
-                msg.SelectionStart = msg.TextLength;
-                Log($"Callsign prefix added: \"{msg.Text}\"");
-            }
-            catch (Exception ex) { Log("Callsign prefix failed: " + ex.Message); }
-        }
-
-        private static bool StartsWithCallsign(string text, string cs)
-        {
-            if (!text.StartsWith(cs, StringComparison.OrdinalIgnoreCase)) return false;
-            return text.Length == cs.Length || !char.IsLetterOrDigit(text[cs.Length]);
+            box.Visible = msg.Visible;
         }
 
         /// <summary>Shifts the message box right and narrows it to make room for the callsign box on the left.</summary>

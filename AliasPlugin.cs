@@ -214,8 +214,15 @@ namespace AliasPlugin
                 session = null;
 
                 // Plain text -> prefix the callsign from the callsign box, then let vatSys send it.
-                // (Also done right before vatSys sends, from TextField.OnReturn; this covers boxes without that event.)
-                if (managed) callsigns.ApplyPrefix(tb);
+                if (boxCallsign != null)
+                {
+                    string body = tb.Text.Trim();
+                    if (body.Length > 0 && !StartsWithCallsign(body, boxCallsign))
+                    {
+                        tb.Text = cfg.CallsignFormat.Replace("{cs}", boxCallsign).Replace("{msg}", body);
+                        tb.SelectionStart = tb.TextLength;
+                    }
+                }
                 return false;
             }
             catch (Exception ex)
@@ -226,6 +233,12 @@ namespace AliasPlugin
         }
 
         // ------------------------------------------------------------------ callsign box
+
+        private static bool StartsWithCallsign(string text, string cs)
+        {
+            if (!text.StartsWith(cs, StringComparison.OrdinalIgnoreCase)) return false;
+            return text.Length == cs.Length || !char.IsLetterOrDigit(text[cs.Length]);
+        }
 
         /// <summary>Moves the first word of the message box into the callsign box; the rest stays.</summary>
         private bool MoveCallsignToBox(TextBoxBase tb)
