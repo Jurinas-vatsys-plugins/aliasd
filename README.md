@@ -10,7 +10,7 @@ A [vatSys](https://virtualairtrafficsystem.com/) plugin that adds CRC / VRC styl
 - Arguments: `.climb FL350` fills `$1` with `FL350`.
 - Variables such as `$squawk`, `$arr`, `$dep`, `$route`, `$cruise`, `$alt`, `$calt`, `$callsign`, `$com1`, `$freq(XX)`, `$radioname(XX)` and `$uc()` are filled from vatSys.
 - Variables that cannot be filled are selected after expansion. Type to replace one, Tab / Shift+Tab to move to the next / previous one, and ← / → to jump between them.
-- The callsign box sits left of the VSCS / chat message box:
+- The callsign box sits left of the VSCS message box (chat windows have none and are never prefixed):
   - it follows the aircraft selected in vatSys;
   - with nothing selected, type a callsign in the message box and press Tab to move it into the box (a later selection overrides it);
   - every message you send starts with it (`{cs}, {msg}` by default);
@@ -45,7 +45,7 @@ See [`Alias.example.txt`](Alias.example.txt) for the full syntax and the list of
 | `TransitionAltitude` | `11000` | Altitudes at/above this are shown as `FLxxx` |
 | `ChatWindowOnly` | `false` | `true` = only expand in message windows |
 | `CallsignBox` | `true` | Show the callsign box |
-| `CallsignBoxWindows` | `VSCSWindow,ChatWindow` | Windows that get a callsign box |
+| `CallsignBoxWindows` | `VSCSWindow` | Windows that get a callsign box |
 | `CallsignFormat` | `{cs}, {msg}` | How the callsign is prefixed |
 | `Debug` | `false` | Log key handling to `Documents\vatSys Files\AliasPlugin_log.txt` |
 

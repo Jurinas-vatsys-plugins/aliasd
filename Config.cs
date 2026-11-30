@@ -27,7 +27,7 @@ namespace AliasPlugin
         /// <summary>Whether to add a callsign box to the left of message boxes.</summary>
         public bool CallsignBox = true;
         /// <summary>Which windows get a callsign box (window type names).</summary>
-        public HashSet<string> CallsignBoxWindows = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "VSCSWindow", "ChatWindow" };
+        public HashSet<string> CallsignBoxWindows = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "VSCSWindow" };
         /// <summary>Send format: {cs} = callsign, {msg} = message.</summary>
         public string CallsignFormat = "{cs}, {msg}";
 
