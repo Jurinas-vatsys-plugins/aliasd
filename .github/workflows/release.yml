@@ -25,13 +25,16 @@ jobs:
         id: version
         shell: pwsh
         run: |
-          # Next patch after the latest vX.Y.Z tag; the first release is 1.0.1.
+          # <Version> in aliasd.csproj if it is newer than the latest vX.Y.Z tag (bump it there for a
+          # minor / major release), otherwise the next patch after the latest tag; the first release is 1.0.1.
+          $proj = [version]([xml](Get-Content aliasd.csproj)).Project.PropertyGroup.Version.Trim()
           $tags = git tag --list 'v*' | Where-Object { $_ -match '^v\d+\.\d+\.\d+$' }
           if ($tags) {
             $latest = $tags | ForEach-Object { [version]($_.TrimStart('v')) } | Sort-Object | Select-Object -Last 1
             $next = "{0}.{1}.{2}" -f $latest.Major, $latest.Minor, ($latest.Build + 1)
+            if ($proj -gt $latest) { $next = $proj.ToString(3) }
           } else {
-            $next = "1.0.1"
+            $next = $proj.ToString(3)
           }
           "version=$next" >> $env:GITHUB_OUTPUT
           Write-Host "Version: $next"
